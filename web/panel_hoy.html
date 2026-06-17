@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<!--
+  @source: Base Airtable "Sales Copilot Traqeer" (appPSTKHWdPwSmDeP) tabla Prospectos
+  @script: scripts/local/panel_hoy_datos.py
+  @generado: 2026-06-17
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Qué hacer hoy — Sales Copilot</title>
+<link rel="stylesheet" href="/theme.css">
+<style>
+  .seccion { margin-top: 2.5rem; }
+  .seccion-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+  .seccion-head h2 { margin: 0; }
+  .seccion-head .descripcion {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+
+  .cards { display: grid; gap: 0.85rem; }
+
+  .card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.15rem;
+    box-shadow: var(--shadow);
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  .card:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(0,0,0,0.06); }
+  .card.hot      { border-left-color: var(--danger); }
+  .card.warn     { border-left-color: var(--warning); }
+  .card.primary  { border-left-color: var(--primary); }
+  .card.muted    { border-left-color: var(--text-muted); }
+
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .card-top .left {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .username {
+    font-weight: 600;
+    font-size: 1.05rem;
+    color: var(--primary-dark);
+  }
+  .username a { color: inherit; }
+  .username a:hover { color: var(--primary); }
+
+  .card-top .right {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 0.85rem;
+  }
+  .score {
+    font-weight: 700;
+    font-size: 1.1rem;
+    padding: 0.05rem 0.55rem;
+    border-radius: 999px;
+    background: var(--primary-light);
+    color: var(--primary-dark);
+  }
+  .score.alto { background: #fee2e2; color: #991b1b; }
+  .score.medio { background: #fef3c7; color: #92400e; }
+
+  .meta {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .meta .sep::before { content: "·"; padding: 0 0.25rem; }
+
+  .resumen {
+    margin: 0.4rem 0;
+    color: var(--text);
+    font-size: 0.93rem;
+    line-height: 1.45;
+  }
+  .proxima {
+    background: var(--bg-subtle);
+    border-radius: var(--radius);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.92rem;
+    margin-top: 0.5rem;
+    border-left: 3px solid var(--primary);
+  }
+  .proxima .lbl {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    font-weight: 600;
+    margin-right: 0.4rem;
+  }
+
+  .empty {
+    background: var(--bg-subtle);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    color: var(--text-muted);
+    font-size: 0.92rem;
+  }
+
+  .toolbar {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 0.5rem;
+  }
+  .toolbar small { color: var(--text-muted); }
+</style>
+</head>
+<body>
+
+  <h1>Qué hacer hoy</h1>
+  <p class="muted">Sales Copilot — panel de prioridades del día. Generado el <span id="generado">—</span>.</p>
+
+  <div class="kpi-grid" id="kpi-grid"></div>
+
+  <div class="toolbar">
+    <button id="btn-descargar" class="btn secondary" type="button">⬇ Descargar fuente</button>
+    <small>Para refrescar: <code>/actualizar-datos panel_hoy</code></small>
+  </div>
+
+  <div id="secciones"></div>
+
+  <div class="footer">
+    Base Airtable: <strong>Sales Copilot Traqeer</strong> · Tabla <strong>Prospectos</strong>.
+    Cada deep-link abre el chat directo en Instagram.
+  </div>
+
+<script>
+const COLOR_MAP = { danger: "hot", warning: "warn", primary: "primary", muted: "muted" };
+
+function escapeHtml(s) {
+  if (s == null) return "";
+  return String(s)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function scoreClass(s) {
+  if (s == null) return "";
+  if (s >= 70) return "alto";
+  if (s >= 40) return "medio";
+  return "";
+}
+
+function diasTxt(d) {
+  if (d == null) return "sin fecha";
+  if (d === 0) return "hoy";
+  if (d === 1) return "ayer";
+  if (d < 7) return `hace ${d} días`;
+  if (d < 30) return `hace ${Math.floor(d / 7)} sem`;
+  return `hace ${Math.floor(d / 30)} meses`;
+}
+
+function renderProspecto(p, colorClass) {
+  const cuenta = p.cuenta ? `<span class="badge">${escapeHtml(p.cuenta)}</span>` : "";
+  const etapa = p.etapa ? `<span class="badge">${escapeHtml(p.etapa)}</span>` : "";
+  const obj = p.objecion ? `<span class="badge warning">${escapeHtml(p.objecion)}</span>` : "";
+  const link = p.conv_url
+    ? `<a href="${escapeHtml(p.conv_url)}" target="_blank" rel="noopener">@${escapeHtml(p.username)}</a>`
+    : `@${escapeHtml(p.username)}`;
+  const dias = p.dias_sin_contacto != null
+    ? `<span class="sep"></span>Último mensaje ${diasTxt(p.dias_sin_contacto)}`
+    : "";
+  const msgs = p.msgs ? `<span class="sep"></span>${p.msgs} msgs` : "";
+  const score = p.score != null
+    ? `<span class="score ${scoreClass(p.score)}">${p.score}</span>`
+    : "";
+  const proxima = p.proxima_accion
+    ? `<div class="proxima"><span class="lbl">Próxima acción</span>${escapeHtml(p.proxima_accion)}</div>`
+    : "";
+
+  return `
+    <div class="card ${colorClass}">
+      <div class="card-top">
+        <div class="left">
+          <span class="username">${link}</span>
+          ${cuenta}${etapa}${obj}
+        </div>
+        <div class="right">${score}</div>
+      </div>
+      <div class="meta">
+        ${dias}${msgs}
+      </div>
+      ${p.resumen ? `<div class="resumen">${escapeHtml(p.resumen)}</div>` : ""}
+      ${proxima}
+    </div>
+  `;
+}
+
+function renderKpi(label, value) {
+  return `
+    <div class="kpi">
+      <div class="kpi-label">${escapeHtml(label)}</div>
+      <div class="kpi-value">${value}</div>
+    </div>
+  `;
+}
+
+function renderSeccion(sec) {
+  const colorClass = COLOR_MAP[sec.color] || "muted";
+  if (!sec.prospectos.length) {
+    return `
+      <section class="seccion" id="sec-${sec.id}">
+        <div class="seccion-head">
+          <h2>${escapeHtml(sec.titulo)}</h2>
+          <div class="descripcion">${escapeHtml(sec.descripcion)}</div>
+        </div>
+        <div class="empty">Sin prospectos en esta categoría hoy.</div>
+      </section>
+    `;
+  }
+  const cards = sec.prospectos.map(p => renderProspecto(p, colorClass)).join("");
+  return `
+    <section class="seccion" id="sec-${sec.id}">
+      <div class="seccion-head">
+        <h2>${escapeHtml(sec.titulo)}</h2>
+        <div class="descripcion">${escapeHtml(sec.descripcion)}</div>
+      </div>
+      <div class="cards">${cards}</div>
+    </section>
+  `;
+}
+
+function render(data) {
+  document.getElementById("generado").textContent = data.generado;
+  const r = data.resumen;
+  document.getElementById("kpi-grid").innerHTML = [
+    renderKpi("Pipeline activo", r.total_pipeline),
+    renderKpi("Hot — acción ahora", r.hot),
+    renderKpi("Ghost recuperables", r.ghost_recuperables),
+    renderKpi("En interés", r.interes),
+    renderKpi("Fríos a despertar", r.frios_a_despertar),
+  ].join("");
+  document.getElementById("secciones").innerHTML = data.secciones.map(renderSeccion).join("");
+}
+
+function attachDescarga(data) {
+  document.getElementById("btn-descargar").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `panel_hoy_${data.generado}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  });
+}
+
+fetch("/data/panel_hoy.json")
+  .then(r => {
+    if (!r.ok) throw new Error("No se encontró data/panel_hoy.json");
+    return r.json();
+  })
+  .then(data => {
+    render(data);
+    attachDescarga(data);
+  })
+  .catch(err => {
+    document.getElementById("secciones").innerHTML =
+      `<div class="empty"><strong>Error:</strong> ${escapeHtml(err.message)}.
+       Probá correr <code>/actualizar-datos panel_hoy</code>.</div>`;
+  });
+</script>
+</body>
+</html>

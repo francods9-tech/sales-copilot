@@ -1,0 +1,5 @@
+APScheduler==3.11.1
+Flask==3.1.2
+gunicorn==23.0.0
+pyairtable==3.3.0
+pytest==9.0.3

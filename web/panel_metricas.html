@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<!--
+  @source: Base Airtable "Sales Copilot Traqeer" (appPSTKHWdPwSmDeP) tabla Prospectos
+  @script: scripts/local/panel_metricas_datos.py
+  @generado: 2026-06-17
+-->
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Métricas — Sales Copilot</title>
+  <link rel="stylesheet" href="/theme.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <style>
+    .toolbar {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 0.75rem;
+    }
+    .toolbar small { color: var(--text-muted); }
+    .chart-card.full-width { grid-column: 1 / -1; }
+    .chart-wrap {
+      position: relative;
+      min-height: 260px;
+    }
+    .chart-card h3 { color: var(--primary-dark); }
+    .legend-list {
+      display: grid;
+      gap: 0.45rem;
+      margin-top: 0.85rem;
+      font-size: 0.9rem;
+    }
+    .legend-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      align-items: center;
+      color: var(--text);
+    }
+    .legend-left {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      min-width: 0;
+    }
+    .swatch {
+      width: 0.8rem;
+      height: 0.8rem;
+      border-radius: 3px;
+      flex: 0 0 auto;
+      border: 1px solid rgba(0,0,0,0.06);
+    }
+    .legend-value {
+      color: var(--text-muted);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .note {
+      margin: 0.9rem 0 0;
+      padding: 0.7rem 0.8rem;
+      border-left: 3px solid var(--primary);
+      border-radius: var(--radius);
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+    .center-metric {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      text-align: center;
+      padding-top: 0.5rem;
+    }
+    .center-metric strong {
+      display: block;
+      color: var(--primary-dark);
+      font-size: 2.25rem;
+      line-height: 1;
+    }
+    .center-metric span {
+      display: block;
+      max-width: 160px;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      line-height: 1.25;
+      margin-top: 0.35rem;
+    }
+    .pipeline-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(220px, 0.42fr);
+      gap: 1rem;
+      align-items: center;
+    }
+    .error {
+      margin-top: 1.5rem;
+      padding: 1rem 1.25rem;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--danger);
+      border-radius: var(--radius);
+      color: var(--text);
+    }
+    @media (max-width: 760px) {
+      body { padding: 1.25rem; }
+      .pipeline-layout { grid-template-columns: 1fr; }
+      .chart-wrap { min-height: 230px; }
+      .center-metric strong { font-size: 2rem; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Métricas del Sales Copilot</h1>
+  <p class="muted">Generado el <span id="generado">—</span> · Total de prospectos: <strong id="total">—</strong></p>
+
+  <div class="toolbar">
+    <button id="btn-descargar" class="btn secondary" type="button">⬇ Descargar fuente</button>
+    <small>Refrescar: <code>/actualizar-datos panel_metricas</code></small>
+  </div>
+
+  <div class="kpi-grid" id="kpi-grid"></div>
+
+  <div class="chart-grid" id="charts">
+    <section class="chart-card">
+      <h3>Distribución por etapa</h3>
+      <div class="chart-wrap"><canvas id="chart-etapas"></canvas></div>
+      <div class="legend-list" id="legend-etapas"></div>
+      <p class="note">💡 Etapas más avanzadas (Deseo/Acción) = leads listos para cerrar.</p>
+    </section>
+
+    <section class="chart-card">
+      <h3>Tasa de respuesta</h3>
+      <div class="chart-wrap">
+        <canvas id="chart-respuesta"></canvas>
+        <div class="center-metric">
+          <div>
+            <strong id="respuesta-pct">—</strong>
+            <span>respondieron al menos 1 vez</span>
+          </div>
+        </div>
+      </div>
+      <p class="muted" id="respuesta-subtexto">—</p>
+    </section>
+
+    <section class="chart-card">
+      <h3>Top objeciones detectadas por la IA</h3>
+      <div class="chart-wrap"><canvas id="chart-objeciones"></canvas></div>
+      <p class="note">Identifica qué frena más a tus prospectos. Ghosting alto = muchos leads fríos requieren reactivación.</p>
+    </section>
+
+    <section class="chart-card">
+      <h3>Volumen por cuenta de origen</h3>
+      <div class="chart-wrap"><canvas id="chart-cuentas"></canvas></div>
+      <p class="note">ES y EN se están cargando en otra sesión.</p>
+    </section>
+
+    <section class="chart-card full-width">
+      <h3>Salud del pipeline (días desde último mensaje)</h3>
+      <div class="pipeline-layout">
+        <div class="chart-wrap"><canvas id="chart-salud"></canvas></div>
+        <div class="legend-list" id="legend-salud"></div>
+      </div>
+      <p class="note">🟢 Verde = recientes, ✋ activá los amarillos y naranjas antes de que entren en rojo.</p>
+    </section>
+  </div>
+
+  <div class="footer">Base Airtable: <strong>Sales Copilot Traqeer</strong></div>
+
+  <script>
+    const ETAPA_COLORS = {
+      "🟦 Atención": "#3b82f6",
+      "🟨 Interés": "#facc15",
+      "🟧 Deseo": "#f97316",
+      "🟩 Acción": "#22c55e",
+      "⚪ Cliente": "#e5e7eb",
+      "(sin etapa)": "#9ca3af"
+    };
+    const CUENTA_COLORS = { PT: "#22c55e", ES: "#f97316", EN: "#3b82f6" };
+    const SALUD_COLORS = {
+      recientes: "#10b981",
+      tibios: "#facc15",
+      frios: "#f97316",
+      muy_frios: "#ef4444",
+      sin_fecha: "#9ca3af"
+    };
+
+    let sourceData = null;
+
+    function escapeHtml(s) {
+      if (s == null) return "";
+      return String(s)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function renderKpi(label, value) {
+      return `
+        <div class="kpi">
+          <div class="kpi-label">${escapeHtml(label)}</div>
+          <div class="kpi-value">${escapeHtml(value)}</div>
+        </div>
+      `;
+    }
+
+    function metricByLabel(items, prop, needle) {
+      const found = items.find(item => String(item[prop]).includes(needle));
+      return found ? found.cantidad : 0;
+    }
+
+    function renderLegend(el, items, colorFor) {
+      el.innerHTML = items.map(item => `
+        <div class="legend-row">
+          <div class="legend-left">
+            <span class="swatch" style="background:${colorFor(item)}"></span>
+            <span>${escapeHtml(item.label)}</span>
+          </div>
+          <span class="legend-value">${item.cantidad} · ${item.pct}%</span>
+        </div>
+      `).join("");
+    }
+
+    function chartDefaults() {
+      Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+      Chart.defaults.color = "#6b7280";
+      Chart.defaults.plugins.legend.display = false;
+      Chart.defaults.plugins.tooltip.backgroundColor = "#164680";
+      Chart.defaults.plugins.tooltip.padding = 10;
+    }
+
+    function renderKpis(data) {
+      const hot = metricByLabel(data.etapas, "etapa", "Deseo") + metricByLabel(data.etapas, "etapa", "Acción");
+      const muyFrios = metricByLabel(data.salud_pipeline, "bucket", "muy_frios");
+      document.getElementById("kpi-grid").innerHTML = [
+        renderKpi("Total prospectos", data.total_prospectos),
+        renderKpi("Tasa de respuesta", `${data.tasa_respuesta.pct_respuesta}%`),
+        renderKpi("Hot (Deseo+Acción)", hot),
+        renderKpi("En riesgo (+60 días)", muyFrios)
+      ].join("");
+    }
+
+    function renderEtapas(data) {
+      const labels = data.etapas.map(item => item.etapa);
+      new Chart(document.getElementById("chart-etapas"), {
+        type: "doughnut",
+        data: {
+          labels,
+          datasets: [{
+            data: data.etapas.map(item => item.cantidad),
+            backgroundColor: labels.map(label => ETAPA_COLORS[label] || "#9ca3af"),
+            borderColor: "#ffffff",
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "62%",
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: ctx => `${ctx.label}: ${ctx.raw} (${data.etapas[ctx.dataIndex].pct}%)`
+              }
+            }
+          }
+        }
+      });
+      renderLegend(
+        document.getElementById("legend-etapas"),
+        data.etapas.map(item => ({ label: item.etapa, cantidad: item.cantidad, pct: item.pct })),
+        item => ETAPA_COLORS[item.label] || "#9ca3af"
+      );
+    }
+
+    function renderObjeciones(data) {
+      new Chart(document.getElementById("chart-objeciones"), {
+        type: "bar",
+        data: {
+          labels: data.objeciones.map(item => item.objecion),
+          datasets: [{
+            data: data.objeciones.map(item => item.cantidad),
+            backgroundColor: "#1e5bab",
+            borderRadius: 6,
+            barThickness: 18
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { beginAtZero: true, grid: { color: "#e5e7eb" }, ticks: { precision: 0 } },
+            y: { grid: { display: false } }
+          },
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: ctx => `${ctx.raw} (${data.objeciones[ctx.dataIndex].pct}%)`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderRespuesta(data) {
+      const r = data.tasa_respuesta;
+      document.getElementById("respuesta-pct").textContent = `${r.pct_respuesta}%`;
+      document.getElementById("respuesta-subtexto").textContent = `${r.respondieron} de ${r.total_evaluado} prospectos activos`;
+      new Chart(document.getElementById("chart-respuesta"), {
+        type: "doughnut",
+        data: {
+          labels: ["Respondieron", "No respondieron"],
+          datasets: [{
+            data: [r.respondieron, r.no_respondieron],
+            backgroundColor: ["#10b981", "#e5e7eb"],
+            borderColor: "#ffffff",
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "72%",
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: ctx => `${ctx.label}: ${ctx.raw}`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderCuentas(data) {
+      const cuentas = ["PT", "ES", "EN"].map(cuenta => {
+        const found = data.por_cuenta.find(item => item.cuenta === cuenta);
+        return found || { cuenta, cantidad: 0, pct: 0 };
+      });
+      new Chart(document.getElementById("chart-cuentas"), {
+        type: "bar",
+        data: {
+          labels: cuentas.map(item => item.cuenta),
+          datasets: [{
+            data: cuentas.map(item => item.cantidad),
+            backgroundColor: cuentas.map(item => CUENTA_COLORS[item.cuenta]),
+            borderRadius: 6,
+            barThickness: 48
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, grid: { color: "#e5e7eb" }, ticks: { precision: 0 } }
+          },
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: ctx => `${ctx.raw} (${cuentas[ctx.dataIndex].pct}%)`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderSalud(data) {
+      const buckets = data.salud_pipeline;
+      new Chart(document.getElementById("chart-salud"), {
+        type: "bar",
+        data: {
+          labels: ["Pipeline"],
+          datasets: buckets.map(item => ({
+            label: item.label,
+            data: [item.cantidad],
+            backgroundColor: SALUD_COLORS[item.bucket],
+            borderRadius: 4,
+            barThickness: 42
+          }))
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true, beginAtZero: true, grid: { color: "#e5e7eb" }, ticks: { precision: 0 } },
+            y: { stacked: true, grid: { display: false } }
+          },
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  const item = buckets[ctx.datasetIndex];
+                  return `${item.label}: ${item.cantidad} (${item.pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+      renderLegend(
+        document.getElementById("legend-salud"),
+        buckets.map(item => ({ label: item.label, cantidad: item.cantidad, pct: item.pct, bucket: item.bucket })),
+        item => SALUD_COLORS[item.bucket]
+      );
+    }
+
+    function render(data) {
+      document.getElementById("generado").textContent = data.generado;
+      document.getElementById("total").textContent = data.total_prospectos;
+      renderKpis(data);
+      chartDefaults();
+      renderEtapas(data);
+      renderRespuesta(data);
+      renderObjeciones(data);
+      renderCuentas(data);
+      renderSalud(data);
+    }
+
+    function attachDescarga() {
+      document.getElementById("btn-descargar").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(sourceData, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `panel_metricas_${sourceData.generado}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+      });
+    }
+
+    fetch("/data/panel_metricas.json")
+      .then(r => {
+        if (!r.ok) throw new Error("No se encontró data/panel_metricas.json");
+        return r.json();
+      })
+      .then(data => {
+        sourceData = data;
+        render(data);
+        attachDescarga();
+      })
+      .catch(err => {
+        document.getElementById("charts").innerHTML =
+          `<div class="error"><strong>Error:</strong> ${escapeHtml(err.message)}. Probá correr <code>/actualizar-datos panel_metricas</code>.</div>`;
+      });
+  </script>
+</body>
+</html>
